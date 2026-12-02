@@ -501,6 +501,7 @@ async function loadPreview() {
             const isLembur = item.reportType === 'lembur';
             const catKey = item.kpiCategory || 'it_harian';
             const isDaily = (item.kpiFrequency === 'Harian') || (catKey === 'it_harian');
+            const isTugasLain = (item.kpiFrequency === 'Insidentil') || (catKey === 'insidentil_perusahaan') || (typeof item.kpiTitle === 'string' && item.kpiTitle.toLowerCase().includes('tugas lain'));
             const labels = photoLabelMap[catKey] || photoLabelMap['it_harian'];
             const formattedDate = formatPrintDate(item.workDate);
             const realisasiVal = item.realisasi !== undefined ? item.realisasi : 100;
@@ -632,7 +633,7 @@ async function loadPreview() {
                 </div>
             </div>
 
-            ${!isDaily ? `
+            ${(!isDaily && !isTugasLain) ? `
             <div class="print-signature" style="margin-top:5mm;">
                 <div class="sig-col">
                     Mengetahui / Memeriksa,<br>
