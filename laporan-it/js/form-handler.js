@@ -143,19 +143,47 @@ function getWeekRange(dateObj = new Date()) {
     const nextMonday = new Date(monday);
     nextMonday.setDate(monday.getDate() + 7);
 
-    const monDate = monday.getDate();
-    const weekNum = Math.ceil(monDate / 7);
+    // Penentuan bulan & minggu ke- berdasarkan hari Sabtu dalam pekan (hari upload laporan mingguan)
+    const saturday = new Date(monday);
+    saturday.setDate(monday.getDate() + 5);
+    const weekNum = Math.ceil(saturday.getDate() / 7);
 
     const monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
     const monStr = `${monday.getDate()} ${monthNames[monday.getMonth()]} ${monday.getFullYear()}`;
     const sunStr = `${sunday.getDate()} ${monthNames[sunday.getMonth()]} ${sunday.getFullYear()}`;
     const rentang = `Senin, ${monStr} s/d Minggu, ${sunStr}`;
-    const mingguKe = `Minggu ke-${weekNum} (${monthNames[monday.getMonth()]} ${monday.getFullYear()})`;
+    const mingguKe = `Minggu ke-${weekNum} (${monthNames[saturday.getMonth()]} ${saturday.getFullYear()})`;
     const weekKey = `${monday.getFullYear()}-${String(monday.getMonth() + 1).padStart(2, '0')}-${String(monday.getDate()).padStart(2, '0')}`;
     const msDiff = nextMonday.getTime() - d.getTime();
     const daysRemaining = Math.max(1, Math.ceil(msDiff / (1000 * 60 * 60 * 24)));
 
-    return { monday, sunday, nextMonday, rentang, mingguKe, weekKey, daysRemaining };
+    return { monday, saturday, sunday, nextMonday, rentang, mingguKe, weekKey, daysRemaining };
+}
+
+function normalizeWeeklyMingguKe(rentangStr, mingguKeStr) {
+    if (!rentangStr || !mingguKeStr) return mingguKeStr;
+    const monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    const match = rentangStr.match(/^Senin,\s*(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})\s*s\/d\s*Minggu,/i);
+    if (!match) return mingguKeStr;
+    const monDay = parseInt(match[1], 10);
+    const monMonthIdx = monthNames.findIndex(m => m.toLowerCase() === match[2].toLowerCase());
+    const monYear = parseInt(match[3], 10);
+    if (monMonthIdx === -1 || isNaN(monDay) || isNaN(monYear)) return mingguKeStr;
+
+    const monday = new Date(monYear, monMonthIdx, monDay);
+    const thursday = new Date(monday);
+    thursday.setDate(monday.getDate() + 3);
+    const saturday = new Date(monday);
+    saturday.setDate(monday.getDate() + 5);
+
+    const mondayLabel = `Minggu ke-${Math.ceil(monday.getDate() / 7)} (${monthNames[monday.getMonth()]} ${monday.getFullYear()})`;
+    const thursdayLabel = `Minggu ke-${Math.ceil(thursday.getDate() / 7)} (${monthNames[thursday.getMonth()]} ${thursday.getFullYear()})`;
+    const trimmed = mingguKeStr.trim();
+
+    if (trimmed === mondayLabel || trimmed === thursdayLabel) {
+        return `Minggu ke-${Math.ceil(saturday.getDate() / 7)} (${monthNames[saturday.getMonth()]} ${saturday.getFullYear()})`;
+    }
+    return mingguKeStr;
 }
 
 function getActiveKpiConfig() {
@@ -208,9 +236,10 @@ function updateKpiMetaDisplay() {
     const metaContainer = document.getElementById('kpi-meta-display');
     const helpContainer = document.getElementById('kpi-help-display');
     
-    // Hitung periode berjalan (misal: Nov 2026)
+    // Hitung periode berjalan (untuk mingguan mengikuti bulan hari Sabtu)
     const now = new Date();
-    const monthShort = now.toLocaleDateString('id-ID', { month: 'short', year: 'numeric' });
+    const periodRefDate = cfg.frequency === 'Mingguan' ? getWeekRange(now).saturday : now;
+    const monthShort = periodRefDate.toLocaleDateString('id-ID', { month: 'short', year: 'numeric' });
     
     if (metaContainer) {
         metaContainer.innerHTML = `
@@ -943,11 +972,11 @@ async function loadDraft() {
     // Pulihkan Pengaturan Mingguan
     const savedWeekly = editItem?.weeklyMeta || await localforage.getItem('lapdok_draft_weekly_meta');
     if (savedWeekly) {
-        if (document.getElementById('weekly-minggu-ke') && savedWeekly.mingguKe) {
-            document.getElementById('weekly-minggu-ke').value = savedWeekly.mingguKe;
-        }
         if (document.getElementById('weekly-rentang') && savedWeekly.rentang) {
             document.getElementById('weekly-rentang').value = savedWeekly.rentang;
+        }
+        if (document.getElementById('weekly-minggu-ke') && savedWeekly.mingguKe) {
+            document.getElementById('weekly-minggu-ke').value = normalizeWeeklyMingguKe(savedWeekly.rentang, savedWeekly.mingguKe);
         }
         if (document.getElementById('weekly-catatan-evaluasi') && savedWeekly.catatanEvaluasi) {
             document.getElementById('weekly-catatan-evaluasi').value = savedWeekly.catatanEvaluasi;
@@ -1013,12 +1042,16 @@ async function saveToHistory() {
     const cfg = getActiveKpiConfig();
     const firstDate = draft[0].workDate;
     const dateObj = new Date(firstDate);
-    const monthShort = isNaN(dateObj.getTime()) ? 'Bulan Ini' : dateObj.toLocaleDateString('id-ID', { month: 'short', year: 'numeric' });
+    const fallbackWr = getWeekRange(isNaN(dateObj.getTime()) ? new Date() : dateObj);
+    const periodDate = cfg.frequency === 'Mingguan' ? fallbackWr.saturday : dateObj;
+    const monthShort = isNaN(periodDate.getTime()) ? 'Bulan Ini' : periodDate.toLocaleDateString('id-ID', { month: 'short', year: 'numeric' });
     const realisasiVal = draft[0].realisasi !== undefined ? draft[0].realisasi : cfg.defaultRealisasi;
 
+    const rawRentang = document.getElementById('weekly-rentang')?.value || fallbackWr.rentang;
+    const rawMingguKe = document.getElementById('weekly-minggu-ke')?.value || fallbackWr.mingguKe;
     const weeklyMeta = {
-        mingguKe: document.getElementById('weekly-minggu-ke')?.value || `Minggu ke-3 (${dateObj.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })})`,
-        rentang: document.getElementById('weekly-rentang')?.value || `Senin, 16 November 2026 s/d Minggu, 22 November 2026`,
+        mingguKe: normalizeWeeklyMingguKe(rawRentang, rawMingguKe),
+        rentang: rawRentang,
         catatanEvaluasi: document.getElementById('weekly-catatan-evaluasi')?.value || `Seluruh kegiatan penanganan kendala komputasi dan administrasi pelaporan kinerja bidang teknik telah diselesaikan 100% tuntas.`
     };
 

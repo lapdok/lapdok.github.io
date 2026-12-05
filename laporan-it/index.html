@@ -645,14 +645,16 @@
             const nextMonday = new Date(monday);
             nextMonday.setDate(monday.getDate() + 7);
 
-            const monDate = monday.getDate();
-            const weekNum = Math.ceil(monDate / 7);
+            // Penentuan bulan & minggu ke- berdasarkan hari Sabtu dalam pekan (hari upload laporan mingguan)
+            const saturday = new Date(monday);
+            saturday.setDate(monday.getDate() + 5);
+            const weekNum = Math.ceil(saturday.getDate() / 7);
 
             const monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
             const monStr = `${monday.getDate()} ${monthNames[monday.getMonth()]} ${monday.getFullYear()}`;
             const sunStr = `${sunday.getDate()} ${monthNames[sunday.getMonth()]} ${sunday.getFullYear()}`;
             const rentang = `Senin, ${monStr} s/d Minggu, ${sunStr}`;
-            const mingguKe = `Minggu ke-${weekNum} (${monthNames[monday.getMonth()]} ${monday.getFullYear()})`;
+            const mingguKe = `Minggu ke-${weekNum} (${monthNames[saturday.getMonth()]} ${saturday.getFullYear()})`;
             const weekKey = `${monday.getFullYear()}-${String(monday.getMonth() + 1).padStart(2, '0')}-${String(monday.getDate()).padStart(2, '0')}`;
             
             // Hitung sisa hari menuju hari Senin depan

@@ -1,5 +1,5 @@
 // Service Worker - LapDok PWA (Progressive Web App)
-const CACHE_NAME = 'lapdok-pwa-v1.1';
+const CACHE_NAME = 'lapdok-pwa-v1.3';
 const CORE_ASSETS = [
     './',
     './index.html',

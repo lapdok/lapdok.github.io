@@ -280,11 +280,37 @@ async function loadPreview() {
         'umum': ['SEBELUM', 'PROSES', 'SELESAI']
     };
 
+    function normalizeWeeklyMingguKe(rentangStr, mingguKeStr) {
+        if (!rentangStr || !mingguKeStr) return mingguKeStr;
+        const monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+        const match = rentangStr.match(/^Senin,\s*(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})\s*s\/d\s*Minggu,/i);
+        if (!match) return mingguKeStr;
+        const monDay = parseInt(match[1], 10);
+        const monMonthIdx = monthNames.findIndex(m => m.toLowerCase() === match[2].toLowerCase());
+        const monYear = parseInt(match[3], 10);
+        if (monMonthIdx === -1 || isNaN(monDay) || isNaN(monYear)) return mingguKeStr;
+
+        const monday = new Date(monYear, monMonthIdx, monDay);
+        const thursday = new Date(monday);
+        thursday.setDate(monday.getDate() + 3);
+        const saturday = new Date(monday);
+        saturday.setDate(monday.getDate() + 5);
+
+        const mondayLabel = `Minggu ke-${Math.ceil(monday.getDate() / 7)} (${monthNames[monday.getMonth()]} ${monday.getFullYear()})`;
+        const thursdayLabel = `Minggu ke-${Math.ceil(thursday.getDate() / 7)} (${monthNames[thursday.getMonth()]} ${thursday.getFullYear()})`;
+        const trimmed = mingguKeStr.trim();
+
+        if (trimmed === mondayLabel || trimmed === thursdayLabel) {
+            return `Minggu ke-${Math.ceil(saturday.getDate() / 7)} (${monthNames[saturday.getMonth()]} ${saturday.getFullYear()})`;
+        }
+        return mingguKeStr;
+    }
+
     const isWeekly = (reports[0]?.kpiFrequency === 'Mingguan') || (allItems[0]?.kpiFrequency === 'Mingguan');
     const officerText = allItems[0]?.officer || reports[0]?.officer || 'David Paliwan, S.Kom';
     const activeWeeklyMeta = reports[0]?.weeklyMeta || allItems[0]?.weeklyMeta || {};
     const weeklyRentang = activeWeeklyMeta.rentang || 'Senin, 16 November 2026 s/d Minggu, 22 November 2026';
-    const weeklyMingguKe = activeWeeklyMeta.mingguKe || 'Minggu ke-3 (November 2026)';
+    const weeklyMingguKe = normalizeWeeklyMingguKe(weeklyRentang, activeWeeklyMeta.mingguKe || 'Minggu ke-3 (November 2026)');
     const catatanEvaluasi = activeWeeklyMeta.catatanEvaluasi || 'Seluruh penanganan kendala komputasi dan pemeliharaan teknis mingguan telah selesai tuntas dan tervalidasi 100%.';
 
     if (isWeekly) {
