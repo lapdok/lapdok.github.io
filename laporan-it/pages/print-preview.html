@@ -333,30 +333,69 @@ async function loadPreview() {
     const officerText = allItems[0]?.officer || reports[0]?.officer || 'David Paliwan, S.Kom';
     const activeWeeklyMeta = reports[0]?.weeklyMeta || allItems[0]?.weeklyMeta || {};
 
-    // Hitung rentang tanggal otomatis dari item yang dicentang saat mode gabungan mingguan
+    // Parser tanggal lokal & perhitungan rentang Senin–Minggu sesuai standar form-handler.js
     const monthNamesIndoFull = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
     const dayNamesIndoFull = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-    function formatLongIndoDate(d) {
-        return `${dayNamesIndoFull[d.getDay()]}, ${String(d.getDate()).padStart(2, '0')} ${monthNamesIndoFull[d.getMonth()]} ${d.getFullYear()}`;
+    function parseLocalDateOnly(dateInput) {
+        if (!dateInput) return null;
+        if (dateInput instanceof Date) {
+            return isNaN(dateInput.getTime()) ? null : new Date(dateInput.getFullYear(), dateInput.getMonth(), dateInput.getDate());
+        }
+        const str = String(dateInput).trim();
+        const isoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (isoMatch) {
+            return new Date(parseInt(isoMatch[1], 10), parseInt(isoMatch[2], 10) - 1, parseInt(isoMatch[3], 10));
+        }
+        const d = new Date(str);
+        return isNaN(d.getTime()) ? null : new Date(d.getFullYear(), d.getMonth(), d.getDate());
     }
-    const validWorkDates = allItems
-        .map(it => new Date(it.workDate))
-        .filter(d => !isNaN(d.getTime()))
-        .sort((a, b) => a - b);
-    const autoRentang = validWorkDates.length > 0
-        ? (validWorkDates.length === 1 || validWorkDates[0].toDateString() === validWorkDates[validWorkDates.length - 1].toDateString()
-            ? formatLongIndoDate(validWorkDates[0])
-            : `${formatLongIndoDate(validWorkDates[0])} s/d ${formatLongIndoDate(validWorkDates[validWorkDates.length - 1])}`)
-        : null;
-    const refDate = validWorkDates[validWorkDates.length - 1] || new Date();
-    const autoMingguKe = `Minggu ke-${Math.ceil(refDate.getDate() / 7)} (${monthNamesIndoFull[refDate.getMonth()]} ${refDate.getFullYear()})`;
+    function formatLongIndoDate(d) {
+        return `${dayNamesIndoFull[d.getDay()]}, ${d.getDate()} ${monthNamesIndoFull[d.getMonth()]} ${d.getFullYear()}`;
+    }
+    function getFullWeekRange(dateInput) {
+        const d = parseLocalDateOnly(dateInput) || new Date();
+        const day = d.getDay();
+        const diffToMonday = day === 0 ? -6 : 1 - day;
+        const monday = new Date(d.getFullYear(), d.getMonth(), d.getDate() + diffToMonday);
+        const saturday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 5);
+        const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
+        const weekNum = Math.ceil(saturday.getDate() / 7);
+        return {
+            monday,
+            saturday,
+            sunday,
+            rentang: `${formatLongIndoDate(monday)} s/d ${formatLongIndoDate(sunday)}`,
+            mingguKe: `Minggu ke-${weekNum} (${monthNamesIndoFull[saturday.getMonth()]} ${saturday.getFullYear()})`
+        };
+    }
 
-    const weeklyRentang = (forceWeekly && autoRentang)
-        ? autoRentang
-        : (activeWeeklyMeta.rentang || autoRentang || 'Senin, 16 November 2026 s/d Minggu, 22 November 2026');
-    const weeklyMingguKe = customWeeklyMeta.mingguKe
-        ? customWeeklyMeta.mingguKe
-        : normalizeWeeklyMingguKe(weeklyRentang, activeWeeklyMeta.mingguKe || (forceWeekly ? autoMingguKe : 'Minggu ke-3 (November 2026)'));
+    const validWorkDates = allItems
+        .map(it => parseLocalDateOnly(it.workDate))
+        .filter(Boolean)
+        .sort((a, b) => a - b);
+    const refWorkDate = validWorkDates[validWorkDates.length - 1] || new Date();
+    const autoWeek = getFullWeekRange(refWorkDate);
+
+    // Saat mode gabungan mingguan (forceWeekly), utamakan input manual dari tampildata.html,
+    // jika kosong gunakan rentang penuh Senin s/d Minggu otomatis dari tanggal pekerjaan (bukan weeklyMeta lama).
+    let customRentangFromInputs = '';
+    const customStart = parseLocalDateOnly(customWeeklyMeta.dateStart);
+    const customEnd = parseLocalDateOnly(customWeeklyMeta.dateEnd);
+    if (customStart && customEnd) {
+        const s = customStart <= customEnd ? customStart : customEnd;
+        const e = customStart <= customEnd ? customEnd : customStart;
+        customRentangFromInputs = s.getTime() === e.getTime()
+            ? formatLongIndoDate(s)
+            : `${formatLongIndoDate(s)} s/d ${formatLongIndoDate(e)}`;
+    }
+
+    const weeklyRentang = forceWeekly
+        ? (customWeeklyMeta.rentang || customRentangFromInputs || autoWeek.rentang)
+        : (activeWeeklyMeta.rentang || autoWeek.rentang);
+
+    const weeklyMingguKe = forceWeekly
+        ? (customWeeklyMeta.mingguKe || normalizeWeeklyMingguKe(weeklyRentang, (customEnd ? getFullWeekRange(customEnd).mingguKe : autoWeek.mingguKe)))
+        : normalizeWeeklyMingguKe(weeklyRentang, activeWeeklyMeta.mingguKe || autoWeek.mingguKe);
     const catatanEvaluasi = customWeeklyMeta.catatanEvaluasi
         || activeWeeklyMeta.catatanEvaluasi
         || 'Seluruh penanganan kendala komputasi dan pemeliharaan teknis mingguan telah selesai tuntas dan tervalidasi 100%.';

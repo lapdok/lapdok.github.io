@@ -59,8 +59,30 @@
                 <option value="cctv_mingguan">Pemeliharaan &amp; Monitoring CCTV Perusahaan (Mingguan)</option>
             </select>
 
-            <label for="weekly-mingguke-input" style="display:block; font-size:11px; color:#34495e; font-weight:600; margin-bottom:3px;">Label Minggu Ke- (opsional, kosongkan untuk otomatis):</label>
-            <input type="text" id="weekly-mingguke-input" placeholder="Contoh: Minggu ke-3 (Desember 2026)" style="width:100%; padding:8px; margin-bottom:8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;">
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+                <div>
+                    <label for="weekly-date-start" style="display:block; font-size:11px; color:#34495e; font-weight:600; margin-bottom:3px;">Tanggal Mulai (Senin):</label>
+                    <input type="date" id="weekly-date-start" oninput="onWeeklyDateManualChange()" style="width:100%; padding:7px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px; background:#fff;">
+                </div>
+                <div>
+                    <label for="weekly-date-end" style="display:block; font-size:11px; color:#34495e; font-weight:600; margin-bottom:3px;">Tanggal Selesai (Minggu):</label>
+                    <input type="date" id="weekly-date-end" oninput="onWeeklyDateManualChange()" style="width:100%; padding:7px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px; background:#fff;">
+                </div>
+            </div>
+
+            <div id="weekly-range-preview" style="font-size:11px; color:#1f4e79; background:#e8f2ff; border:1px dashed #7db2f5; border-radius:6px; padding:6px 8px; margin-bottom:8px; font-weight:600;">
+                PERIODE: Otomatis mengikuti tanggal pekerjaan terpilih (Senin s/d Minggu)
+            </div>
+
+            <label for="weekly-mingguke-input" style="display:block; font-size:11px; color:#34495e; font-weight:600; margin-bottom:3px;">Pilihan Minggu Ke-:</label>
+            <select id="weekly-mingguke-input" onchange="this.dataset.manual='1'; refreshWeeklyRangePreview();" style="width:100%; padding:8px; margin-bottom:8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px; background:#fff;">
+                <option value="">Otomatis (sesuai hari Sabtu)</option>
+                <option value="1">Minggu ke-1</option>
+                <option value="2">Minggu ke-2</option>
+                <option value="3">Minggu ke-3</option>
+                <option value="4">Minggu ke-4</option>
+                <option value="5">Minggu ke-5</option>
+            </select>
 
             <label for="weekly-catatan-input" style="display:block; font-size:11px; color:#34495e; font-weight:600; margin-bottom:3px;">Catatan Evaluasi Mingguan (opsional):</label>
             <textarea id="weekly-catatan-input" rows="2" placeholder="Seluruh penanganan kendala komputasi dan pemeliharaan teknis mingguan telah selesai tuntas dan tervalidasi 100%." style="width:100%; padding:8px; margin-bottom:8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px; font-family:inherit; resize:vertical;"></textarea>

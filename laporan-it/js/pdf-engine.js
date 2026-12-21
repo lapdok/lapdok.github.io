@@ -27,6 +27,7 @@ async function updateUI() {
     
     // Urutan: Terbaru di Atas (Newest First) sesuai koreksi pengguna
     combinedData.sort((a,b) => b.id - a.id);
+    window._lapdokCombinedCache = combinedData;
 
     const listDiv = document.getElementById('history-list');
     let html = '';
@@ -168,8 +169,163 @@ function updateBtn() {
     waBtn.innerText = `💾 Download File (PDF) (${count})`;
     if (weeklyBtn) weeklyBtn.innerText = `📊 Jadikan 1 Laporan Mingguan (${count})`;
     
+    if (count > 0) {
+        autoFillWeeklyDatesFromSelected();
+    }
+
     if (wasDisabled && count > 0) {
         Jarvis.pandu('siap_cetak');
+    }
+}
+
+function parseLocalDateOnly(dateInput) {
+    if (!dateInput) return null;
+    if (dateInput instanceof Date) {
+        return isNaN(dateInput.getTime()) ? null : new Date(dateInput.getFullYear(), dateInput.getMonth(), dateInput.getDate());
+    }
+    const str = String(dateInput).trim();
+    const isoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (isoMatch) {
+        return new Date(parseInt(isoMatch[1], 10), parseInt(isoMatch[2], 10) - 1, parseInt(isoMatch[3], 10));
+    }
+    const d = new Date(str);
+    return isNaN(d.getTime()) ? null : new Date(d.getFullYear(), d.getMonth(), d.getDate());
+}
+
+function toInputDateStr(d) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function getWeeklyRangeFromDate(dateInput) {
+    const d = parseLocalDateOnly(dateInput) || new Date();
+    const day = d.getDay(); // 0=Minggu, 1=Senin, ..., 6=Sabtu
+    const diffToMonday = day === 0 ? -6 : 1 - day;
+    const monday = new Date(d.getFullYear(), d.getMonth(), d.getDate() + diffToMonday);
+    const saturday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 5);
+    const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
+
+    const monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    const dayNames = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+    const monStr = `${dayNames[monday.getDay()]}, ${monday.getDate()} ${monthNames[monday.getMonth()]} ${monday.getFullYear()}`;
+    const sunStr = `${dayNames[sunday.getDay()]}, ${sunday.getDate()} ${monthNames[sunday.getMonth()]} ${sunday.getFullYear()}`;
+    const weekNum = Math.ceil(saturday.getDate() / 7);
+
+    return {
+        monday,
+        saturday,
+        sunday,
+        rentang: `${monStr} s/d ${sunStr}`,
+        mingguKe: `Minggu ke-${weekNum} (${monthNames[saturday.getMonth()]} ${saturday.getFullYear()})`
+    };
+}
+
+function formatRentangPair(startDate, endDate) {
+    const monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    const dayNames = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+    const s = `${dayNames[startDate.getDay()]}, ${startDate.getDate()} ${monthNames[startDate.getMonth()]} ${startDate.getFullYear()}`;
+    const e = `${dayNames[endDate.getDay()]}, ${endDate.getDate()} ${monthNames[endDate.getMonth()]} ${endDate.getFullYear()}`;
+    return startDate.getTime() === endDate.getTime() ? s : `${s} s/d ${e}`;
+}
+
+function autoFillWeeklyDatesFromSelected() {
+    const startEl = document.getElementById('weekly-date-start');
+    const endEl = document.getElementById('weekly-date-end');
+    const mingguEl = document.getElementById('weekly-mingguke-input');
+    if (!startEl || !endEl) return;
+
+    const selectedIds = Array.from(document.querySelectorAll('.report-cb:checked')).map(cb => parseFloat(cb.value));
+    const list = Array.isArray(window._lapdokCombinedCache) ? window._lapdokCombinedCache : [];
+    const selectedReports = list.filter(h => selectedIds.includes(h.id));
+
+    const dates = [];
+    selectedReports.forEach(r => {
+        if (Array.isArray(r.data)) {
+            r.data.forEach(it => {
+                const dt = parseLocalDateOnly(it.workDate || r.date);
+                if (dt) dates.push(dt);
+            });
+        } else if (r.date) {
+            const dt = parseLocalDateOnly(r.date);
+            if (dt) dates.push(dt);
+        }
+    });
+    dates.sort((a, b) => a - b);
+
+    if (dates.length > 0 && !startEl.dataset.manual && !endEl.dataset.manual) {
+        const wr = getWeeklyRangeFromDate(dates[dates.length - 1]);
+        startEl.value = toInputDateStr(wr.monday);
+        endEl.value = toInputDateStr(wr.sunday);
+        updateMingguKeDropdownLabels(wr.saturday);
+        if (mingguEl && !mingguEl.dataset.manual) {
+            mingguEl.value = wr.mingguKe;
+        }
+    } else {
+        const refDate = parseLocalDateOnly(endEl.value) || parseLocalDateOnly(startEl.value) || new Date();
+        updateMingguKeDropdownLabels(getWeeklyRangeFromDate(refDate).saturday);
+    }
+    refreshWeeklyRangePreview();
+}
+
+function updateMingguKeDropdownLabels(refSaturdayDate) {
+    const mingguEl = document.getElementById('weekly-mingguke-input');
+    if (!mingguEl || mingguEl.tagName !== 'SELECT') return;
+    const monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    const d = refSaturdayDate || new Date();
+    const monthYear = `${monthNames[d.getMonth()]} ${d.getFullYear()}`;
+    const currentText = mingguEl.value;
+    const currentWeekMatch = currentText.match(/Minggu ke-(\d)/);
+    const selectedNum = currentWeekMatch ? currentWeekMatch[1] : '';
+
+    const opts = [`<option value="">Otomatis (sesuai hari Sabtu)</option>`];
+    for (let w = 1; w <= 5; w++) {
+        const label = `Minggu ke-${w} (${monthYear})`;
+        opts.push(`<option value="${label}">${label}</option>`);
+    }
+    mingguEl.innerHTML = opts.join('');
+
+    if (mingguEl.dataset.manual === '1' && selectedNum) {
+        mingguEl.value = `Minggu ke-${selectedNum} (${monthYear})`;
+    }
+}
+
+function onWeeklyDateManualChange() {
+    const startEl = document.getElementById('weekly-date-start');
+    const endEl = document.getElementById('weekly-date-end');
+    const mingguEl = document.getElementById('weekly-mingguke-input');
+    if (startEl) startEl.dataset.manual = '1';
+    if (endEl) endEl.dataset.manual = '1';
+
+    const sDate = parseLocalDateOnly(startEl?.value);
+    const eDate = parseLocalDateOnly(endEl?.value);
+    const ref = eDate || sDate;
+    if (ref) {
+        const wr = getWeeklyRangeFromDate(ref);
+        updateMingguKeDropdownLabels(wr.saturday);
+        if (mingguEl && !mingguEl.dataset.manual) {
+            mingguEl.value = wr.mingguKe;
+        }
+    }
+    refreshWeeklyRangePreview();
+}
+
+function refreshWeeklyRangePreview() {
+    const previewEl = document.getElementById('weekly-range-preview');
+    if (!previewEl) return;
+    const sDate = parseLocalDateOnly(document.getElementById('weekly-date-start')?.value);
+    const eDate = parseLocalDateOnly(document.getElementById('weekly-date-end')?.value);
+    const mingguVal = document.getElementById('weekly-mingguke-input')?.value.trim() || '';
+
+    if (sDate && eDate) {
+        const start = sDate <= eDate ? sDate : eDate;
+        const end = sDate <= eDate ? eDate : sDate;
+        const rentangText = formatRentangPair(start, end);
+        const labelMinggu = mingguVal || getWeeklyRangeFromDate(end).mingguKe;
+        previewEl.innerText = `PERIODE: ${rentangText} • ${labelMinggu}`;
+    } else if (sDate) {
+        const wr = getWeeklyRangeFromDate(sDate);
+        previewEl.innerText = `PERIODE: ${wr.rentang} • ${mingguVal || wr.mingguKe}`;
+    } else {
+        previewEl.innerText = 'PERIODE: Otomatis mengikuti tanggal pekerjaan terpilih (Senin s/d Minggu)';
     }
 }
 
@@ -476,13 +632,31 @@ function triggerWeeklyPDF() {
     }
 
     const kpiCategory = document.getElementById('weekly-kpi-select')?.value || 'it_kendala_mingguan';
-    const mingguKe = document.getElementById('weekly-mingguke-input')?.value.trim() || '';
+    const dateStartVal = document.getElementById('weekly-date-start')?.value || '';
+    const dateEndVal = document.getElementById('weekly-date-end')?.value || '';
+    const mingguKeInput = document.getElementById('weekly-mingguke-input')?.value.trim() || '';
     const catatanEvaluasi = document.getElementById('weekly-catatan-input')?.value.trim() || '';
+
+    let rentang = '';
+    let mingguKe = mingguKeInput;
+    const sDate = parseLocalDateOnly(dateStartVal);
+    const eDate = parseLocalDateOnly(dateEndVal);
+    if (sDate && eDate) {
+        const start = sDate <= eDate ? sDate : eDate;
+        const end = sDate <= eDate ? eDate : sDate;
+        rentang = formatRentangPair(start, end);
+        if (!mingguKe) {
+            mingguKe = getWeeklyRangeFromDate(end).mingguKe;
+        }
+    }
 
     sessionStorage.setItem('selected_print_ids', JSON.stringify(selectedIds));
     sessionStorage.setItem('force_weekly_mode', '1');
     sessionStorage.setItem('custom_weekly_meta', JSON.stringify({
         kpiCategory,
+        dateStart: dateStartVal,
+        dateEnd: dateEndVal,
+        rentang,
         mingguKe,
         catatanEvaluasi
     }));
