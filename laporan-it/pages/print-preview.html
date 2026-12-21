@@ -220,7 +220,22 @@ async function loadPreview() {
         return;
     }
 
-    const allHistory = await localforage.getItem('lapdok_history') || [];
+    // Gabungkan data IndexedDB (localForage) dan data legacy (localStorage) tanpa duplikat ID
+    const rawDb = await localforage.getItem('lapdok_history');
+    let dbHistory = [];
+    if (typeof rawDb === 'string') {
+        try { dbHistory = JSON.parse(rawDb || '[]'); } catch(e) { dbHistory = []; }
+    } else if (Array.isArray(rawDb)) {
+        dbHistory = rawDb;
+    }
+    let legacyHistory = [];
+    try {
+        const oldRaw = localStorage.getItem('lapdok_history');
+        const parsedOld = oldRaw ? JSON.parse(oldRaw) : [];
+        if (Array.isArray(parsedOld)) legacyHistory = parsedOld;
+    } catch (e) {}
+    const dbIds = dbHistory.map(h => h.id);
+    const allHistory = [...dbHistory, ...legacyHistory.filter(h => !dbIds.includes(h.id))];
     const reports = allHistory.filter(h => selectedIds.includes(h.id));
     const target = document.getElementById('print-content-target');
     target.innerHTML = '';
@@ -306,12 +321,45 @@ async function loadPreview() {
         return mingguKeStr;
     }
 
-    const isWeekly = (reports[0]?.kpiFrequency === 'Mingguan') || (allItems[0]?.kpiFrequency === 'Mingguan');
+    const forceWeekly = sessionStorage.getItem('force_weekly_mode') === '1';
+    let customWeeklyMeta = {};
+    try {
+        customWeeklyMeta = JSON.parse(sessionStorage.getItem('custom_weekly_meta') || '{}') || {};
+    } catch (e) {
+        customWeeklyMeta = {};
+    }
+
+    const isWeekly = forceWeekly || (reports[0]?.kpiFrequency === 'Mingguan') || (allItems[0]?.kpiFrequency === 'Mingguan');
     const officerText = allItems[0]?.officer || reports[0]?.officer || 'David Paliwan, S.Kom';
     const activeWeeklyMeta = reports[0]?.weeklyMeta || allItems[0]?.weeklyMeta || {};
-    const weeklyRentang = activeWeeklyMeta.rentang || 'Senin, 16 November 2026 s/d Minggu, 22 November 2026';
-    const weeklyMingguKe = normalizeWeeklyMingguKe(weeklyRentang, activeWeeklyMeta.mingguKe || 'Minggu ke-3 (November 2026)');
-    const catatanEvaluasi = activeWeeklyMeta.catatanEvaluasi || 'Seluruh penanganan kendala komputasi dan pemeliharaan teknis mingguan telah selesai tuntas dan tervalidasi 100%.';
+
+    // Hitung rentang tanggal otomatis dari item yang dicentang saat mode gabungan mingguan
+    const monthNamesIndoFull = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    const dayNamesIndoFull = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+    function formatLongIndoDate(d) {
+        return `${dayNamesIndoFull[d.getDay()]}, ${String(d.getDate()).padStart(2, '0')} ${monthNamesIndoFull[d.getMonth()]} ${d.getFullYear()}`;
+    }
+    const validWorkDates = allItems
+        .map(it => new Date(it.workDate))
+        .filter(d => !isNaN(d.getTime()))
+        .sort((a, b) => a - b);
+    const autoRentang = validWorkDates.length > 0
+        ? (validWorkDates.length === 1 || validWorkDates[0].toDateString() === validWorkDates[validWorkDates.length - 1].toDateString()
+            ? formatLongIndoDate(validWorkDates[0])
+            : `${formatLongIndoDate(validWorkDates[0])} s/d ${formatLongIndoDate(validWorkDates[validWorkDates.length - 1])}`)
+        : null;
+    const refDate = validWorkDates[validWorkDates.length - 1] || new Date();
+    const autoMingguKe = `Minggu ke-${Math.ceil(refDate.getDate() / 7)} (${monthNamesIndoFull[refDate.getMonth()]} ${refDate.getFullYear()})`;
+
+    const weeklyRentang = (forceWeekly && autoRentang)
+        ? autoRentang
+        : (activeWeeklyMeta.rentang || autoRentang || 'Senin, 16 November 2026 s/d Minggu, 22 November 2026');
+    const weeklyMingguKe = customWeeklyMeta.mingguKe
+        ? customWeeklyMeta.mingguKe
+        : normalizeWeeklyMingguKe(weeklyRentang, activeWeeklyMeta.mingguKe || (forceWeekly ? autoMingguKe : 'Minggu ke-3 (November 2026)'));
+    const catatanEvaluasi = customWeeklyMeta.catatanEvaluasi
+        || activeWeeklyMeta.catatanEvaluasi
+        || 'Seluruh penanganan kendala komputasi dan pemeliharaan teknis mingguan telah selesai tuntas dan tervalidasi 100%.';
 
     if (isWeekly) {
         // ==========================================
@@ -343,8 +391,16 @@ async function loadPreview() {
             </tr>`;
         });
 
-        const kpiTitleDisplay = allItems[0]?.kpiTitle || reports[0]?.kpiTitle || 'Penanganan Kendala Komputasi/Jaringan dan Pelaporan Administrasi di Bidang Teknik & Unit';
-        const isCctvReport = reports[0]?.kpiCategory === 'cctv_mingguan' || allItems[0]?.kpiCategory === 'cctv_mingguan' || kpiTitleDisplay.includes('CCTV');
+        const selectedKpiCat = (forceWeekly && customWeeklyMeta.kpiCategory)
+            ? customWeeklyMeta.kpiCategory
+            : (reports[0]?.kpiCategory || allItems[0]?.kpiCategory || '');
+        const isCctvReport = selectedKpiCat === 'cctv_mingguan'
+            || (!forceWeekly && ((allItems[0]?.kpiTitle || reports[0]?.kpiTitle || '').includes('CCTV')));
+        const kpiTitleDisplay = forceWeekly
+            ? (isCctvReport
+                ? 'Pemeliharaan dan Monitoring CCTV Perusahaan'
+                : 'Penanganan Kendala Komputasi/Jaringan dan Pelaporan Administrasi di Bidang Teknik & Unit')
+            : (allItems[0]?.kpiTitle || reports[0]?.kpiTitle || 'Penanganan Kendala Komputasi/Jaringan dan Pelaporan Administrasi di Bidang Teknik & Unit');
 
         page1.innerHTML = `
             <div class="weekly-recap-header">

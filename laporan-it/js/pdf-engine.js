@@ -146,20 +146,38 @@ async function updateUI() {
 }
 
 function updateBtn() {
+    const allCbs = document.querySelectorAll('.report-cb');
     const count = document.querySelectorAll('.report-cb:checked').length;
     const printBtn = document.getElementById('print-btn');
     const waBtn = document.getElementById('wa-btn');
+    const weeklyBtn = document.getElementById('weekly-btn');
+    const weeklyBox = document.getElementById('weekly-builder-box');
+    const selectAllCb = document.getElementById('select-all-cb');
     
     const wasDisabled = printBtn.disabled;
     printBtn.disabled = count === 0;
     waBtn.disabled = count === 0;
+    if (weeklyBtn) weeklyBtn.disabled = count === 0;
+    if (weeklyBox) weeklyBox.style.display = count > 0 ? 'block' : 'none';
+    if (selectAllCb) {
+        selectAllCb.checked = allCbs.length > 0 && count === allCbs.length;
+        selectAllCb.indeterminate = count > 0 && count < allCbs.length;
+    }
     
     printBtn.innerText = `🖨️ Cetak Terpilih (${count})`;
     waBtn.innerText = `💾 Download File (PDF) (${count})`;
+    if (weeklyBtn) weeklyBtn.innerText = `📊 Jadikan 1 Laporan Mingguan (${count})`;
     
     if (wasDisabled && count > 0) {
         Jarvis.pandu('siap_cetak');
     }
+}
+
+function toggleSelectAll(masterCb) {
+    document.querySelectorAll('.report-cb').forEach(cb => {
+        cb.checked = masterCb.checked;
+    });
+    updateBtn();
 }
 
 function formatPrintDate(dateInput) {
@@ -416,6 +434,8 @@ async function triggerPrint() {
         Jarvis.pandu('pilih_data_dulu');
         return;
     }
+    sessionStorage.removeItem('force_weekly_mode');
+    sessionStorage.removeItem('custom_weekly_meta');
     sessionStorage.setItem('selected_print_ids', JSON.stringify(selectedIds));
     sessionStorage.setItem('auto_print', '1');
     window.location.href = "print-preview.html";
@@ -432,12 +452,42 @@ function triggerPDF() {
         return;
     }
 
+    // Reset mode mingguan agar cetak/PDF biasa tetap mengikuti tipe asli laporan
+    sessionStorage.removeItem('force_weekly_mode');
+    sessionStorage.removeItem('custom_weekly_meta');
+
     // Simpan data terpilih ke session agar bisa dibaca halaman preview
     sessionStorage.setItem('selected_print_ids', JSON.stringify(selectedIds));
     
     Jarvis.pandu('memproses_pdf');
     
     // Alihkan ke halaman pratinjau khusus
+    window.location.href = "print-preview.html";
+}
+
+/**
+ * Gabungkan seluruh pekerjaan yang dicentang menjadi 1 Rekapitulasi Laporan Kinerja Mingguan
+ */
+function triggerWeeklyPDF() {
+    const selectedIds = Array.from(document.querySelectorAll('.report-cb:checked')).map(cb => parseFloat(cb.value));
+    if (selectedIds.length === 0) {
+        Jarvis.pandu('pilih_data_dulu');
+        return;
+    }
+
+    const kpiCategory = document.getElementById('weekly-kpi-select')?.value || 'it_kendala_mingguan';
+    const mingguKe = document.getElementById('weekly-mingguke-input')?.value.trim() || '';
+    const catatanEvaluasi = document.getElementById('weekly-catatan-input')?.value.trim() || '';
+
+    sessionStorage.setItem('selected_print_ids', JSON.stringify(selectedIds));
+    sessionStorage.setItem('force_weekly_mode', '1');
+    sessionStorage.setItem('custom_weekly_meta', JSON.stringify({
+        kpiCategory,
+        mingguKe,
+        catatanEvaluasi
+    }));
+
+    Jarvis.pandu('memproses_pdf');
     window.location.href = "print-preview.html";
 }
 

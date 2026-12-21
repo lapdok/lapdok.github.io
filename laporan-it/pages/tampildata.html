@@ -40,9 +40,33 @@
 
 <div class="container">
     <div class="filter-card">
-        <div style="margin-bottom: 10px; font-weight: bold; color: #2c3e50; font-size: 14px;">🗂️ SEMUA DATA TERSIMPAN:</div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:8px; flex-wrap:wrap;">
+            <span style="font-weight:bold; color:#2c3e50; font-size:14px;">🗂️ SEMUA DATA TERSIMPAN:</span>
+            <label style="font-size:12px; color:#2c3e50; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
+                <input type="checkbox" id="select-all-cb" onchange="toggleSelectAll(this)" style="width:16px; height:16px;">
+                Pilih Semua
+            </label>
+        </div>
         <button class="btn-action btn-print" id="print-btn" onclick="triggerPrint()" disabled>🖨️ Cetak Terpilih (0)</button>
         <button class="btn-action btn-download" id="wa-btn" onclick="triggerPDF()" disabled>💾 Download File (PDF) (0)</button>
+
+        <!-- Panel Gabung Pekerjaan Terpilih Menjadi 1 Laporan Mingguan -->
+        <div id="weekly-builder-box" style="display:none; margin-top:12px; padding:12px; background:#f0f7ff; border:1px solid #b6d4fe; border-radius:8px;">
+            <div style="font-size:12.5px; font-weight:bold; color:#1f4e79; margin-bottom:8px;">📊 Pengaturan Gabung 1 Laporan Mingguan</div>
+            <label for="weekly-kpi-select" style="display:block; font-size:11px; color:#34495e; font-weight:600; margin-bottom:3px;">Indikator KPI Mingguan:</label>
+            <select id="weekly-kpi-select" style="width:100%; padding:8px; margin-bottom:8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px; background:#fff;">
+                <option value="it_kendala_mingguan">Penanganan Kendala Komputasi/Jaringan &amp; Administrasi (Mingguan)</option>
+                <option value="cctv_mingguan">Pemeliharaan &amp; Monitoring CCTV Perusahaan (Mingguan)</option>
+            </select>
+
+            <label for="weekly-mingguke-input" style="display:block; font-size:11px; color:#34495e; font-weight:600; margin-bottom:3px;">Label Minggu Ke- (opsional, kosongkan untuk otomatis):</label>
+            <input type="text" id="weekly-mingguke-input" placeholder="Contoh: Minggu ke-3 (Desember 2026)" style="width:100%; padding:8px; margin-bottom:8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;">
+
+            <label for="weekly-catatan-input" style="display:block; font-size:11px; color:#34495e; font-weight:600; margin-bottom:3px;">Catatan Evaluasi Mingguan (opsional):</label>
+            <textarea id="weekly-catatan-input" rows="2" placeholder="Seluruh penanganan kendala komputasi dan pemeliharaan teknis mingguan telah selesai tuntas dan tervalidasi 100%." style="width:100%; padding:8px; margin-bottom:8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px; font-family:inherit; resize:vertical;"></textarea>
+
+            <button class="btn-action" id="weekly-btn" onclick="triggerWeeklyPDF()" style="background:#8e44ad; margin-top:2px;" disabled>📊 Jadikan 1 Laporan Mingguan (0)</button>
+        </div>
     </div>
     <div id="history-list"></div>
 </div>
