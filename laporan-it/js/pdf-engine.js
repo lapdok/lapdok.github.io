@@ -1,3 +1,95 @@
+// === MULTI-LABEL & FILTER MINGGUAN OTOMATIS ===
+const HISTORY_LABEL_META = {
+    'it_harian': { text: 'Harian', color: '#27ae60' },
+    'insidentil_perusahaan': { text: 'Insidentil', color: '#d35400' },
+    'cctv_mingguan': { text: 'Mingguan CCTV', color: '#8e44ad' },
+    'it_kendala_mingguan': { text: 'Mingguan Perawatan Jaringan', color: '#2980b9' },
+    'umum': { text: 'Umum', color: '#34495e' }
+};
+const HISTORY_WEEKLY_TABS = ['cctv_mingguan', 'it_kendala_mingguan'];
+let activeHistoryTab = 'all';
+let activeHistoryWeekAnchor = new Date();
+
+function getEntryLabels(h) {
+    if (Array.isArray(h && h.labels) && h.labels.length > 0) {
+        return [...new Set(h.labels)];
+    }
+    if (h && h.kpiCategory && h.kpiCategory !== 'unassigned') {
+        return [h.kpiCategory];
+    }
+    return [];
+}
+
+function entryMatchesWeek(h, weekRange) {
+    const startStr = toInputDateStr(weekRange.monday);
+    const endStr = toInputDateStr(weekRange.sunday);
+    const dates = [];
+    if (Array.isArray(h.data)) {
+        h.data.forEach(it => {
+            const dt = parseLocalDateOnly(it.workDate || h.date);
+            if (dt) dates.push(toInputDateStr(dt));
+        });
+    }
+    if (dates.length === 0 && h.date) {
+        const dt = parseLocalDateOnly(h.date);
+        if (dt) dates.push(toInputDateStr(dt));
+    }
+    return dates.some(d => d >= startStr && d <= endStr);
+}
+
+function setHistoryTab(tab) {
+    activeHistoryTab = tab || 'all';
+    document.querySelectorAll('.history-tab').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.filter === activeHistoryTab);
+    });
+    updateUI();
+}
+
+function shiftHistoryWeek(days) {
+    const wr = getWeeklyRangeFromDate(activeHistoryWeekAnchor);
+    if (days < 0) {
+        activeHistoryWeekAnchor = new Date(wr.monday.getFullYear(), wr.monday.getMonth(), wr.monday.getDate() - 1);
+    } else if (days > 0) {
+        activeHistoryWeekAnchor = new Date(wr.sunday.getFullYear(), wr.sunday.getMonth(), wr.sunday.getDate() + 1);
+    }
+    updateUI();
+}
+
+function resetHistoryWeek() {
+    activeHistoryWeekAnchor = new Date();
+    updateUI();
+}
+
+function triggerActiveWeeklyTabPDF() {
+    if (!HISTORY_WEEKLY_TABS.includes(activeHistoryTab)) return;
+    const wr = getWeeklyRangeFromDate(activeHistoryWeekAnchor);
+    const list = Array.isArray(window._lapdokCombinedCache) ? window._lapdokCombinedCache : [];
+    const matchedIds = list
+        .filter(h => getEntryLabels(h).includes(activeHistoryTab) && entryMatchesWeek(h, wr))
+        .map(h => h.id);
+
+    if (matchedIds.length === 0) {
+        alert('Belum ada daftar pekerjaan berlabel ini pada periode minggu tersebut.');
+        return;
+    }
+
+    sessionStorage.setItem('selected_print_ids', JSON.stringify(matchedIds));
+    sessionStorage.setItem('force_weekly_mode', '1');
+    sessionStorage.setItem('custom_weekly_meta', JSON.stringify({
+        kpiCategory: activeHistoryTab,
+        dateStart: toInputDateStr(wr.monday),
+        dateEnd: toInputDateStr(wr.sunday),
+        rentang: wr.rentang,
+        mingguKe: wr.mingguKe,
+        catatanEvaluasi: activeHistoryTab === 'cctv_mingguan'
+            ? 'Seluruh pemantauan kondisi live view kamera, pemeliharaan perangkat NVR/kabel, dan pengarsipan data CCTV pada periode ini telah terdokumentasi.'
+            : 'Seluruh penanganan kendala komputasi/jaringan dan administrasi teknik pada periode ini telah tertangani dengan baik.'
+    }));
+    Jarvis.pandu('memproses_pdf');
+    window.location.href = "print-preview.html";
+}
+// ===============================================
+
 async function updateUI() {
     // Ambil data baru dari IndexedDB
     let rawData = await localforage.getItem('lapdok_history');
@@ -29,10 +121,40 @@ async function updateUI() {
     combinedData.sort((a,b) => b.id - a.id);
     window._lapdokCombinedCache = combinedData;
 
+    // Hitung jumlah tiap tab & tampilkan navigasi minggu otomatis
+    const currentWeekRange = getWeeklyRangeFromDate(activeHistoryWeekAnchor);
+    const setCount = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = String(val);
+    };
+    setCount('tab-count-all', combinedData.length);
+    setCount('tab-count-it_harian', combinedData.filter(h => getEntryLabels(h).includes('it_harian')).length);
+    setCount('tab-count-insidentil_perusahaan', combinedData.filter(h => getEntryLabels(h).includes('insidentil_perusahaan')).length);
+    setCount('tab-count-cctv_mingguan', combinedData.filter(h => getEntryLabels(h).includes('cctv_mingguan') && entryMatchesWeek(h, currentWeekRange)).length);
+    setCount('tab-count-it_kendala_mingguan', combinedData.filter(h => getEntryLabels(h).includes('it_kendala_mingguan') && entryMatchesWeek(h, currentWeekRange)).length);
+
+    const weekBar = document.getElementById('history-week-bar');
+    const isWeeklyTab = HISTORY_WEEKLY_TABS.includes(activeHistoryTab);
+    if (weekBar) {
+        weekBar.style.display = isWeeklyTab ? 'block' : 'none';
+        const mkEl = document.getElementById('history-week-mingguke');
+        const rtEl = document.getElementById('history-week-rentang');
+        if (mkEl) mkEl.textContent = currentWeekRange.mingguKe;
+        if (rtEl) rtEl.textContent = currentWeekRange.rentang;
+    }
+
+    const filteredData = combinedData.filter(h => {
+        if (activeHistoryTab === 'all') return true;
+        const labels = getEntryLabels(h);
+        if (!labels.includes(activeHistoryTab)) return false;
+        if (isWeeklyTab) return entryMatchesWeek(h, currentWeekRange);
+        return true;
+    });
+
     const listDiv = document.getElementById('history-list');
     let html = '';
     
-    combinedData.forEach((h, index) => {
+    filteredData.forEach((h, index) => {
         let thumb = null;
         let itemsList = '';
         let reportTitle = `📅 ${h.timestamp}`;
@@ -70,8 +192,12 @@ async function updateUI() {
             const firstItem = dataArray[0] || {};
             thumb = firstItem.p3 || firstItem.p2 || firstItem.p1 || null;
             
-            const badgeFreq = h.kpiFrequency ? `🔁 ${h.kpiFrequency}` : '🔁 KPI';
-            reportTitle = `<span style="background:#2980b9; color:white; font-size:10px; padding:2px 6px; border-radius:10px; margin-right:4px;">${badgeFreq}</span> ${h.kpiShortTitle || 'Laporan KPI'}`;
+            const entryLabels = getEntryLabels(h);
+            const badgesHtml = entryLabels.map(lbl => {
+                const meta = HISTORY_LABEL_META[lbl] || { text: lbl, color: '#2980b9' };
+                return `<span class="kpi-label-badge" style="background:${meta.color};">${meta.text}</span>`;
+            }).join(' ');
+            reportTitle = `${badgesHtml || '<span class="kpi-label-badge" style="background:#64748b;">KPI</span>'} <span style="font-size:11px; color:#475569; font-weight:normal;">📅 ${h.timestamp || h.date || ''}</span>`;
             
             const metaInfo = `
                 <div style="font-size:9.5px; color:#27ae60; font-weight:bold; margin-bottom:4px;">
@@ -142,7 +268,10 @@ async function updateUI() {
         }
     });
 
-    listDiv.innerHTML = html || '<div style="text-align:center; padding:20px; opacity:0.5;">Belum ada riwayat laporan.</div>';
+    const emptyMsg = isWeeklyTab
+        ? `Belum ada pekerjaan berlabel ini pada periode ${currentWeekRange.rentang}.`
+        : 'Belum ada riwayat laporan pada filter ini.';
+    listDiv.innerHTML = html || `<div style="text-align:center; padding:20px; opacity:0.65;">${emptyMsg}</div>`;
     updateBtn();
 }
 
@@ -204,18 +333,33 @@ function getWeeklyRangeFromDate(dateInput) {
     const saturday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 5);
     const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
 
+    // Aturan khusus akhir tahun (lintas Desember -> Januari):
+    // - Desember ditutup pada tanggal 31 Desember
+    // - Januari dimulai dari tanggal 1 Januari, lalu pekan berikutnya kembali ke aturan normal (Senin s/d Minggu)
+    const crossesYearEnd = monday.getMonth() === 11 && sunday.getMonth() === 0;
+    let periodRefDate = saturday;
+    if (crossesYearEnd) {
+        if (d.getMonth() === 11) {
+            sunday.setFullYear(monday.getFullYear(), 11, 31);
+            periodRefDate = new Date(monday.getFullYear(), 11, 31);
+        } else {
+            monday.setFullYear(d.getFullYear(), 0, 1);
+            periodRefDate = new Date(d.getFullYear(), 0, 1);
+        }
+    }
+
     const monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
     const dayNames = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
     const monStr = `${dayNames[monday.getDay()]}, ${monday.getDate()} ${monthNames[monday.getMonth()]} ${monday.getFullYear()}`;
     const sunStr = `${dayNames[sunday.getDay()]}, ${sunday.getDate()} ${monthNames[sunday.getMonth()]} ${sunday.getFullYear()}`;
-    const weekNum = Math.ceil(saturday.getDate() / 7);
+    const weekNum = Math.ceil(periodRefDate.getDate() / 7);
 
     return {
         monday,
         saturday,
         sunday,
         rentang: `${monStr} s/d ${sunStr}`,
-        mingguKe: `Minggu ke-${weekNum} (${monthNames[saturday.getMonth()]} ${saturday.getFullYear()})`
+        mingguKe: `Minggu ke-${weekNum} (${monthNames[periodRefDate.getMonth()]} ${periodRefDate.getFullYear()})`
     };
 }
 

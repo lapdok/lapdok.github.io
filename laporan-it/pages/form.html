@@ -21,7 +21,7 @@
     <script src="../js/nav.js"></script>
     <script src="../js/pwa.js"></script>
     <script src="../js/image-compressor.js"></script>
-    <script defer src="../js/form-handler.js?v=1.2"></script>
+    <script defer src="../js/form-handler.js?v=2.2"></script>
 
     <!-- External styles linked above -->
 </head>
@@ -50,25 +50,39 @@
         <button onclick="cancelEdit()" style="margin-top:5px; padding:5px; cursor:pointer;">Batal Edit</button>
     </div>
 
-    <!-- KPI Selector Card -->
+    <!-- Unified Label Selector Card -->
     <div class="kpi-selector-card">
         <div class="kpi-card-header">
-            <span class="kpi-icon">🎯</span>
+            <span class="kpi-icon">🏷️</span>
             <div style="flex-grow:1;">
-                <h3 style="margin:0; font-size:14px; color:#2c3e50;">KATEGORI INDIKATOR KINERJA (KPI)</h3>
-                <small style="color:#7f8c8d;">Sesuai daftar penugasan aktif di <strong>presensi.amertatoraya.com</strong></small>
+                <h3 style="margin:0; font-size:14px; color:#2c3e50;">LABEL DAFTAR PEKERJAAN (MULTI-LABEL)</h3>
+                <small style="color:#7f8c8d;">Cukup input <strong>satu kali</strong>. Beri satu atau lebih label agar tampil otomatis di laporan harian, insidentil, maupun mingguan.</small>
             </div>
         </div>
 
         <div style="margin-top:12px;">
-            <label style="font-weight:bold; font-size:11px; color:#34495e;">PILIH INDIKATOR KERJA:</label>
-            <select id="kpi-category-select" class="kpi-select" onchange="onKpiCategoryChange()">
-                <option value="it_harian">🔁 [Harian] Perawatan IT & Edukasi Aplikasi (Target: 100%)</option>
-                <option value="it_kendala_mingguan">🔁 [Mingguan] Penanganan Kendala Jaringan & Administrasi Teknik (Target: 100%)</option>
-                <option value="cctv_mingguan">🔁 [Mingguan] Pemantauan & Pemeliharaan CCTV (Target: 3 Jumlah)</option>
-                <option value="insidentil_perusahaan">🔁 [Insidentil] Tugas Lain-lain Perusahaan (Target: 100%)</option>
-                <option value="umum">📁 [Umum] Dokumentasi Fisik / Lapangan (Mode Klasik)</option>
-            </select>
+            <label style="font-weight:bold; font-size:11px; color:#34495e; display:block; margin-bottom:6px;">PILIH LABEL LAPORAN (BOLEH LEBIH DARI SATU):</label>
+            <div class="kpi-label-chips" id="kpi-labels-picker">
+                <label class="kpi-label-chip chip-harian">
+                    <input type="checkbox" name="kpi_labels" value="it_harian" onchange="onKpiLabelsChange()">
+                    <span>Harian</span>
+                </label>
+                <label class="kpi-label-chip chip-insidentil">
+                    <input type="checkbox" name="kpi_labels" value="insidentil_perusahaan" onchange="onKpiLabelsChange()">
+                    <span>Insidentil</span>
+                </label>
+                <label class="kpi-label-chip chip-cctv">
+                    <input type="checkbox" name="kpi_labels" value="cctv_mingguan" onchange="onKpiLabelsChange()">
+                    <span>Mingguan CCTV</span>
+                </label>
+                <label class="kpi-label-chip chip-jaringan">
+                    <input type="checkbox" name="kpi_labels" value="it_kendala_mingguan" onchange="onKpiLabelsChange()">
+                    <span>Mingguan Perawatan Jaringan</span>
+                </label>
+            </div>
+            <div id="kpi-label-error" style="display:none; color:#c0392b; font-size:11px; font-weight:bold; margin-top:6px;">
+                ⚠️ Pilih minimal satu label sebelum menyimpan ke riwayat.
+            </div>
         </div>
 
         <div class="kpi-meta-grid" id="kpi-meta-display">
@@ -91,12 +105,12 @@
         </div>
         <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-top:12px;">
             <div>
-                <label style="font-weight:bold; font-size:10px; color:#34495e;">PILIHAN MINGGU:</label>
-                <input type="text" id="weekly-minggu-ke" placeholder="Contoh: Minggu ke-2 (Oktober 2026)" oninput="saveDraft()" style="width:100%; padding:8px; border:1px solid #ddd; border-radius:4px; font-size:11px; font-weight:bold; color:#2c3e50;">
+                <label style="font-weight:bold; font-size:10px; color:#34495e;">RENTANG PERIODE (PILIH TANGGAL):</label>
+                <select id="weekly-rentang" onchange="onWeeklyRentangSelect()" style="width:100%; padding:8px; border:1px solid #27ae60; border-radius:4px; font-size:11px; font-weight:bold; color:#2c3e50; background:#fff; cursor:pointer;"></select>
             </div>
             <div>
-                <label style="font-weight:bold; font-size:10px; color:#34495e;">RENTANG PERIODE (SENIN S/D MINGGU):</label>
-                <input type="text" id="weekly-rentang" placeholder="Contoh: Senin, 05 Oktober 2026 s/d Minggu, 11 Oktober 2026" oninput="saveDraft()" style="width:100%; padding:8px; border:1px solid #ddd; border-radius:4px; font-size:11px; font-weight:bold; color:#2c3e50;">
+                <label style="font-weight:bold; font-size:10px; color:#34495e;">PILIHAN MINGGU (OTOMATIS):</label>
+                <input type="text" id="weekly-minggu-ke" readonly placeholder="Otomatis mengikuti rentang..." style="width:100%; padding:8px; border:1px solid #cbd5e1; border-radius:4px; font-size:11px; font-weight:bold; color:#1e8449; background:#f0fdf4; cursor:default;">
             </div>
         </div>
         <div style="margin-top:10px;">

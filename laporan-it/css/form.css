@@ -572,3 +572,60 @@ body {
         font-size: 13px;
     }
 }
+
+
+/* === Multi-Label Chips (Unified Job Form) === */
+.kpi-label-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.kpi-label-chip {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    cursor: pointer;
+    user-select: none;
+}
+.kpi-label-chip input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+.kpi-label-chip span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 7px 12px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    border: 1.5px solid #cbd5e1;
+    background: #ffffff;
+    color: #475569;
+    transition: all 0.15s ease;
+}
+.kpi-label-chip input:checked + span::before {
+    content: "✓";
+    font-weight: 900;
+}
+.kpi-label-chip.chip-harian input:checked + span {
+    background: #27ae60;
+    border-color: #1e8449;
+    color: #ffffff;
+}
+.kpi-label-chip.chip-insidentil input:checked + span {
+    background: #d35400;
+    border-color: #a04000;
+    color: #ffffff;
+}
+.kpi-label-chip.chip-cctv input:checked + span {
+    background: #8e44ad;
+    border-color: #6c3483;
+    color: #ffffff;
+}
+.kpi-label-chip.chip-jaringan input:checked + span {
+    background: #2980b9;
+    border-color: #1f618d;
+    color: #ffffff;
+}

@@ -542,42 +542,62 @@
             </div>
         </div>
 
-        <!-- Section Header with Tabs -->
+        <!-- Section Header -->
         <div class="section-header">
             <div class="section-title">
-                <span>🎯</span>
-                <span>DAFTAR PENUGASAN KPI PRESENSI</span>
-            </div>
-            <div class="tab-btn-group">
-                <button class="tab-btn active" id="tab-btn-active" onclick="switchTab('active')">📋 Tugas Aktif (<span id="cnt-active">0</span>)</button>
-                <button class="tab-btn" id="tab-btn-done" onclick="switchTab('done')">✅ Tuntas Minggu Ini (<span id="cnt-done">0</span>)</button>
+                <span>📝</span>
+                <span>INPUT DAFTAR PEKERJAAN TERPADU</span>
             </div>
         </div>
 
-        <!-- ACTIVE TASKS CONTAINER -->
-        <div id="active-tasks-view">
-            <div class="task-grid" id="active-tasks-grid">
-                <!-- Rendered dynamically via JavaScript -->
+        <!-- SATU KARTU FORM INPUT TERPADU -->
+        <div class="task-card" style="margin-bottom:18px; border-left:5px solid #005b96; padding:22px;">
+            <div class="task-top">
+                <div class="task-badges" style="margin-bottom:10px;">
+                    <span class="badge badge-harian">Harian</span>
+                    <span class="badge badge-insidentil">Insidentil</span>
+                    <span class="badge badge-cctv">Mingguan CCTV</span>
+                    <span class="badge badge-mingguan">Mingguan Perawatan Jaringan</span>
+                </div>
+                <div class="task-title" style="font-size:18px; margin-bottom:6px;">Satu Form Input untuk Semua Jenis Laporan</div>
+                <p style="font-size:13px; color:#475569; line-height:1.55; margin:0 0 14px;">
+                    Tambahkan daftar pekerjaan terlebih dahulu tanpa harus memilih jenis laporan di awal.
+                    Jenis laporan ditentukan lewat <strong>label</strong> di dalam form — jika sebuah pekerjaan diberi label
+                    <strong>Harian</strong> sekaligus <strong>Mingguan</strong>, item tersebut otomatis tampil di Riwayat Harian
+                    dan masuk ke Laporan Mingguan sesuai rentang tanggal minggu berjalan.
+                </p>
+
+                <div id="unified-summary-stats" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:10px; margin-bottom:16px;">
+                    <div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; padding:10px 12px;">
+                        <div style="font-size:10.5px; font-weight:700; color:#166534;">LABEL HARIAN</div>
+                        <div id="sum-harian" style="font-size:20px; font-weight:800; color:#15803d;">0</div>
+                    </div>
+                    <div style="background:#fff7ed; border:1px solid #fed7aa; border-radius:8px; padding:10px 12px;">
+                        <div style="font-size:10.5px; font-weight:700; color:#9a3412;">LABEL INSIDENTIL</div>
+                        <div id="sum-insidentil" style="font-size:20px; font-weight:800; color:#c2410c;">0</div>
+                    </div>
+                    <div style="background:#faf5ff; border:1px solid #e9d5ff; border-radius:8px; padding:10px 12px;">
+                        <div style="font-size:10.5px; font-weight:700; color:#6b21a8;">CCTV MINGGU INI</div>
+                        <div id="sum-cctv" style="font-size:20px; font-weight:800; color:#7e22ce;">0/3</div>
+                    </div>
+                    <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:10px 12px;">
+                        <div style="font-size:10.5px; font-weight:700; color:#1e40af;">JARINGAN MINGGU INI</div>
+                        <div id="sum-jaringan" style="font-size:20px; font-weight:800; color:#1d4ed8;">0</div>
+                    </div>
+                </div>
             </div>
-            <div id="no-active-tasks" style="display:none; text-align:center; padding:35px 20px; background:white; border-radius:12px; border:1px solid #e1e8ed; color:#27ae60;">
-                <div style="font-size:36px; margin-bottom:8px;">🎉</div>
-                <h3 style="font-size:16px; margin-bottom:4px; color:#2c3e50;">Semua Laporan Mingguan Telah Selesai!</h3>
-                <p style="font-size:12px; color:#64748b;">Seluruh kewajiban laporan mingguan untuk periode ini telah tuntas di-upload. Tugas minggu berikutnya akan muncul otomatis pada hari Senin depan.</p>
-                <button onclick="switchTab('done')" style="margin-top:12px; background:#27ae60; color:white; border:none; padding:8px 16px; border-radius:6px; font-size:11px; font-weight:bold; cursor:pointer;">Lihat Tugas yang Telah Tuntas</button>
+            <div class="task-actions" style="display:flex; flex-wrap:wrap; gap:10px;">
+                <a href="pages/form.html" class="btn-action" style="flex:1; min-width:210px; background:#005b96; color:#fff; text-align:center; text-decoration:none; padding:12px 16px; border-radius:8px; font-weight:700;">📝 Buka Form Input Pekerjaan</a>
+                <a href="pages/tampildata.html" class="btn-mark-upload" style="flex:1; min-width:210px; color:#005b96; border-color:#005b96; text-align:center; text-decoration:none; padding:12px 16px; border-radius:8px; font-weight:700;">📂 Buka Riwayat &amp; Filter Label</a>
             </div>
         </div>
 
-        <!-- COMPLETED TASKS CONTAINER (Hidden by default, or active if tab switched) -->
-        <div id="completed-tasks-view" style="display:none;">
-            <div style="background:#e8f5e9; border:1px solid #c8e6c9; border-radius:10px; padding:12px 16px; margin-bottom:14px; font-size:12px; color:#2e7d32;">
-                ℹ️ <strong>Laporan Mingguan yang Sudah Selesai Di-upload</strong> akan terkunci dan disembunyikan dari daftar aktif sampai genap seminggu kemudian (Senin minggu berikutnya).
-            </div>
-            <div class="task-grid" id="completed-tasks-grid">
-                <!-- Rendered dynamically via JavaScript -->
-            </div>
-            <div id="no-completed-tasks" style="display:none; text-align:center; padding:30px; background:white; border-radius:12px; border:1px solid #e1e8ed; color:#94a3b8; font-size:12px;">
-                Belum ada laporan mingguan yang ditandai tuntas untuk minggu ini.
-            </div>
+        <!-- Hidden legacy hooks agar fungsi dashboard tidak error -->
+        <div style="display:none;">
+            <span id="cnt-active">0</span>
+            <span id="cnt-done">0</span>
+            <div id="active-tasks-view"><div id="active-tasks-grid"></div><div id="no-active-tasks"></div></div>
+            <div id="completed-tasks-view"><div id="completed-tasks-grid"></div><div id="no-completed-tasks"></div></div>
         </div>
 
         <!-- Jarvis Voice Assistant Helper Bar -->
@@ -634,30 +654,43 @@
             const d = new Date(dateObj);
             const day = d.getDay();
             const diffToMonday = (day === 0 ? -6 : 1) - day;
-            const monday = new Date(d);
-            monday.setDate(d.getDate() + diffToMonday);
+            const monday = new Date(d.getFullYear(), d.getMonth(), d.getDate() + diffToMonday);
             monday.setHours(0, 0, 0, 0);
 
-            const sunday = new Date(monday);
-            sunday.setDate(monday.getDate() + 6);
+            const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
             sunday.setHours(23, 59, 59, 999);
 
-            const nextMonday = new Date(monday);
-            nextMonday.setDate(monday.getDate() + 7);
+            const nextMonday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 7);
+            const saturday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 5);
 
-            // Penentuan bulan & minggu ke- berdasarkan hari Sabtu dalam pekan (hari upload laporan mingguan)
-            const saturday = new Date(monday);
-            saturday.setDate(monday.getDate() + 5);
-            const weekNum = Math.ceil(saturday.getDate() / 7);
+            // Aturan khusus akhir tahun (lintas Desember -> Januari):
+            // - Desember ditutup pada tanggal 31 Desember
+            // - Januari dimulai dari tanggal 1 Januari, lalu pekan berikutnya kembali ke aturan normal (Senin s/d Minggu)
+            const crossesYearEnd = monday.getMonth() === 11 && sunday.getMonth() === 0;
+            let periodRefDate = saturday;
+            if (crossesYearEnd) {
+                if (d.getMonth() === 11) {
+                    sunday.setFullYear(monday.getFullYear(), 11, 31);
+                    sunday.setHours(23, 59, 59, 999);
+                    nextMonday.setFullYear(monday.getFullYear() + 1, 0, 1);
+                    nextMonday.setHours(0, 0, 0, 0);
+                    periodRefDate = new Date(monday.getFullYear(), 11, 31);
+                } else {
+                    monday.setFullYear(d.getFullYear(), 0, 1);
+                    monday.setHours(0, 0, 0, 0);
+                    periodRefDate = new Date(d.getFullYear(), 0, 1);
+                }
+            }
 
+            const weekNum = Math.ceil(periodRefDate.getDate() / 7);
+            const dayNames = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
             const monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-            const monStr = `${monday.getDate()} ${monthNames[monday.getMonth()]} ${monday.getFullYear()}`;
-            const sunStr = `${sunday.getDate()} ${monthNames[sunday.getMonth()]} ${sunday.getFullYear()}`;
-            const rentang = `Senin, ${monStr} s/d Minggu, ${sunStr}`;
-            const mingguKe = `Minggu ke-${weekNum} (${monthNames[saturday.getMonth()]} ${saturday.getFullYear()})`;
+            const monStr = `${dayNames[monday.getDay()]}, ${monday.getDate()} ${monthNames[monday.getMonth()]} ${monday.getFullYear()}`;
+            const sunStr = `${dayNames[sunday.getDay()]}, ${sunday.getDate()} ${monthNames[sunday.getMonth()]} ${sunday.getFullYear()}`;
+            const rentang = `${monStr} s/d ${sunStr}`;
+            const mingguKe = `Minggu ke-${weekNum} (${monthNames[periodRefDate.getMonth()]} ${periodRefDate.getFullYear()})`;
             const weekKey = `${monday.getFullYear()}-${String(monday.getMonth() + 1).padStart(2, '0')}-${String(monday.getDate()).padStart(2, '0')}`;
-            
-            // Hitung sisa hari menuju hari Senin depan
+
             const msDiff = nextMonday.getTime() - d.getTime();
             const daysRemaining = Math.max(1, Math.ceil(msDiff / (1000 * 60 * 60 * 24)));
             const nextMondayFormatted = `${nextMonday.getDate()} ${monthNames[nextMonday.getMonth()]} ${nextMonday.getFullYear()}`;
@@ -949,6 +982,46 @@
                 Jarvis.init();
             }
         });
-    </script>
+    
+        async function updateUnifiedSummaryStats() {
+            try {
+                let raw = await localforage.getItem('lapdok_history');
+                let history = Array.isArray(raw) ? raw : (typeof raw === 'string' ? JSON.parse(raw || '[]') : []);
+                const wr = typeof getWeekRange === 'function' ? getWeekRange(new Date()) : null;
+
+                const getLabels = (h) => {
+                    if (Array.isArray(h && h.labels) && h.labels.length > 0) return h.labels;
+                    return (h && h.kpiCategory && h.kpiCategory !== 'unassigned') ? [h.kpiCategory] : [];
+                };
+                const inCurrentWeek = (h) => {
+                    if (!wr || !h || !h.date) return false;
+                    const d = new Date(h.date + (String(h.date).length === 10 ? 'T00:00:00' : ''));
+                    return !isNaN(d.getTime()) && d >= wr.monday && d <= wr.sunday;
+                };
+
+                let harian = 0, insidentil = 0, cctvWeek = 0, jaringanWeek = 0;
+                history.forEach(h => {
+                    const labels = getLabels(h);
+                    const count = Array.isArray(h.data) ? Math.max(1, h.data.length) : 1;
+                    if (labels.includes('it_harian')) harian += count;
+                    if (labels.includes('insidentil_perusahaan')) insidentil += count;
+                    if (inCurrentWeek(h)) {
+                        if (labels.includes('cctv_mingguan')) cctvWeek += count;
+                        if (labels.includes('it_kendala_mingguan')) jaringanWeek += count;
+                    }
+                });
+
+                const setEl = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+                setEl('sum-harian', String(harian));
+                setEl('sum-insidentil', String(insidentil));
+                setEl('sum-cctv', `${cctvWeek}/3`);
+                setEl('sum-jaringan', String(jaringanWeek));
+            } catch (e) {
+                console.warn('Gagal memuat ringkasan label:', e);
+            }
+        }
+        window.addEventListener('DOMContentLoaded', updateUnifiedSummaryStats);
+        setTimeout(updateUnifiedSummaryStats, 400);
+</script>
 </body>
 </html>

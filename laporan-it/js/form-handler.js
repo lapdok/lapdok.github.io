@@ -126,33 +126,99 @@ const KPI_CATEGORIES = {
     }
 };
 
-let currentKpiCategory = 'it_harian';
+const ALLOWED_KPI_LABELS = ['it_harian', 'insidentil_perusahaan', 'cctv_mingguan', 'it_kendala_mingguan'];
+const WEEKLY_KPI_LABELS = ['cctv_mingguan', 'it_kendala_mingguan'];
+
+const NEUTRAL_FORM_CONFIG = {
+    key: 'unassigned',
+    title: 'Daftar Pekerjaan IT (Belum Ditentukan Label)',
+    shortTitle: 'Daftar Pekerjaan',
+    frequency: 'Belum Dilabeli',
+    beban: '-',
+    target: '-',
+    unit: 'Persentase',
+    defaultRealisasi: 100,
+    badgeColor: '#64748b',
+    tupoksi: 'Tambahkan satu atau lebih label laporan untuk mengelompokkan pekerjaan ini ke laporan harian, insidentil, atau mingguan.',
+    photoLabels: ['SEBELUM', 'PROSES', 'SELESAI'],
+    quickChips: [
+        'Setting jadwal shift operator IPA dan pembaruan struktur sistem',
+        'Troubleshooting koneksi internet dan optimalisasi WiFi kantor',
+        'Pemantauan status live view semua titik kamera CCTV kantor pusat & IPA',
+        'Pendampingan input aplikasi E-Kinerja dan fitur PDAMOne pada pegawai',
+        'Perawatan PC kerja, update sistem operasi dan pembersihan sistem'
+    ],
+    field1Label: 'PERANGKAT / SISTEM / DASAR INSTRUKSI:',
+    field1Placeholder: 'Contoh: PC Desktop, Router MikroTik, NVR CCTV, atau Instruksi Direktur...',
+    field2Label: 'PEGAWAI / LOKASI / UNIT TERKAIT:',
+    field2Placeholder: 'Contoh: Operator IPA, Ruang Server, Unit Pelayanan...',
+    helpText: '💡 <strong>Satu Form Terpadu</strong>: Isi pekerjaan terlebih dahulu, lalu beri satu atau lebih <strong>label</strong> di atas. Jika diberi label <em>Harian</em> dan <em>Mingguan CCTV</em>, item otomatis tampil di keduanya sesuai rentang tanggal mingguan.'
+};
+
+let selectedKpiLabels = [];
+let currentKpiCategory = 'unassigned';
+
+function getSelectedKpiLabels() {
+    const checked = Array.from(document.querySelectorAll('input[name="kpi_labels"]:checked'))
+        .map(el => el.value)
+        .filter(v => ALLOWED_KPI_LABELS.includes(v));
+    return checked;
+}
+
+function setSelectedKpiLabels(labels) {
+    const normalized = Array.isArray(labels)
+        ? labels.filter(v => ALLOWED_KPI_LABELS.includes(v))
+        : [];
+    selectedKpiLabels = [...new Set(normalized)];
+    document.querySelectorAll('input[name="kpi_labels"]').forEach(cb => {
+        cb.checked = selectedKpiLabels.includes(cb.value);
+    });
+    currentKpiCategory = selectedKpiLabels[0] || 'unassigned';
+}
+
+function hasWeeklyLabel(labels = selectedKpiLabels) {
+    return Array.isArray(labels) && labels.some(l => WEEKLY_KPI_LABELS.includes(l));
+}
 
 function getWeekRange(dateObj = new Date()) {
     const d = new Date(dateObj);
     const day = d.getDay();
     const diffToMonday = (day === 0 ? -6 : 1) - day;
-    const monday = new Date(d);
-    monday.setDate(d.getDate() + diffToMonday);
+    const monday = new Date(d.getFullYear(), d.getMonth(), d.getDate() + diffToMonday);
     monday.setHours(0, 0, 0, 0);
 
-    const sunday = new Date(monday);
-    sunday.setDate(monday.getDate() + 6);
+    const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
     sunday.setHours(23, 59, 59, 999);
 
-    const nextMonday = new Date(monday);
-    nextMonday.setDate(monday.getDate() + 7);
+    const nextMonday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 7);
+    const saturday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 5);
 
-    // Penentuan bulan & minggu ke- berdasarkan hari Sabtu dalam pekan (hari upload laporan mingguan)
-    const saturday = new Date(monday);
-    saturday.setDate(monday.getDate() + 5);
-    const weekNum = Math.ceil(saturday.getDate() / 7);
+    // Aturan khusus akhir tahun (lintas Desember -> Januari):
+    // - Desember ditutup pada tanggal 31 Desember
+    // - Januari dimulai dari tanggal 1 Januari, lalu pekan berikutnya kembali ke aturan normal (Senin s/d Minggu)
+    const crossesYearEnd = monday.getMonth() === 11 && sunday.getMonth() === 0;
+    let periodRefDate = saturday;
+    if (crossesYearEnd) {
+        if (d.getMonth() === 11) {
+            sunday.setFullYear(monday.getFullYear(), 11, 31);
+            sunday.setHours(23, 59, 59, 999);
+            nextMonday.setFullYear(monday.getFullYear() + 1, 0, 1);
+            nextMonday.setHours(0, 0, 0, 0);
+            periodRefDate = new Date(monday.getFullYear(), 11, 31);
+        } else {
+            monday.setFullYear(d.getFullYear(), 0, 1);
+            monday.setHours(0, 0, 0, 0);
+            periodRefDate = new Date(d.getFullYear(), 0, 1);
+        }
+    }
 
+    const weekNum = Math.ceil(periodRefDate.getDate() / 7);
+    const dayNames = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
     const monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-    const monStr = `${monday.getDate()} ${monthNames[monday.getMonth()]} ${monday.getFullYear()}`;
-    const sunStr = `${sunday.getDate()} ${monthNames[sunday.getMonth()]} ${sunday.getFullYear()}`;
-    const rentang = `Senin, ${monStr} s/d Minggu, ${sunStr}`;
-    const mingguKe = `Minggu ke-${weekNum} (${monthNames[saturday.getMonth()]} ${saturday.getFullYear()})`;
+    const monStr = `${dayNames[monday.getDay()]}, ${monday.getDate()} ${monthNames[monday.getMonth()]} ${monday.getFullYear()}`;
+    const sunStr = `${dayNames[sunday.getDay()]}, ${sunday.getDate()} ${monthNames[sunday.getMonth()]} ${sunday.getFullYear()}`;
+    const rentang = `${monStr} s/d ${sunStr}`;
+    const mingguKe = `Minggu ke-${weekNum} (${monthNames[periodRefDate.getMonth()]} ${periodRefDate.getFullYear()})`;
     const weekKey = `${monday.getFullYear()}-${String(monday.getMonth() + 1).padStart(2, '0')}-${String(monday.getDate()).padStart(2, '0')}`;
     const msDiff = nextMonday.getTime() - d.getTime();
     const daysRemaining = Math.max(1, Math.ceil(msDiff / (1000 * 60 * 60 * 24)));
@@ -187,16 +253,95 @@ function normalizeWeeklyMingguKe(rentangStr, mingguKeStr) {
 }
 
 function getActiveKpiConfig() {
-    return KPI_CATEGORIES[currentKpiCategory] || KPI_CATEGORIES['it_harian'];
+    if (selectedKpiLabels.length > 0 && KPI_CATEGORIES[selectedKpiLabels[0]]) {
+        return KPI_CATEGORIES[selectedKpiLabels[0]];
+    }
+    return KPI_CATEGORIES[currentKpiCategory] || NEUTRAL_FORM_CONFIG;
 }
 
-function onKpiCategoryChange() {
-    const sel = document.getElementById('kpi-category-select');
-    if (!sel) return;
-    currentKpiCategory = sel.value;
+function onKpiLabelsChange() {
+    selectedKpiLabels = getSelectedKpiLabels();
+    currentKpiCategory = selectedKpiLabels[0] || 'unassigned';
+    const errEl = document.getElementById('kpi-label-error');
+    if (errEl && selectedKpiLabels.length > 0) errEl.style.display = 'none';
     updateKpiMetaDisplay();
     refreshJobItemLabels();
     checkWeeklyConfigVisibility();
+    saveDraft();
+}
+
+function onKpiCategoryChange() {
+    onKpiLabelsChange();
+}
+
+function buildWeeklyRentangOptionsList(anchorDate = new Date()) {
+    const base = new Date(anchorDate.getFullYear(), anchorDate.getMonth(), anchorDate.getDate());
+    const targetYear = base.getFullYear();
+    const targetMonth = base.getMonth();
+    const monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    const targetPeriodTag = `(${monthNames[targetMonth]} ${targetYear})`;
+
+    const daysInMonth = new Date(targetYear, targetMonth + 1, 0).getDate();
+    const seenKeys = new Set();
+    const items = [];
+
+    for (let dayNum = 1; dayNum <= daysInMonth; dayNum++) {
+        const dt = new Date(targetYear, targetMonth, dayNum);
+        const wr = getWeekRange(dt);
+        if (seenKeys.has(wr.weekKey)) continue;
+        // Hanya masukkan rentang minggu yang termasuk dalam bulan berjalan
+        if (wr.mingguKe.includes(targetPeriodTag)) {
+            seenKeys.add(wr.weekKey);
+            items.push(wr);
+        }
+    }
+
+    return items;
+}
+
+function populateWeeklyRentangOptions(anchorDate = new Date(), preferredRentang = '', preferredMingguKe = '') {
+    const rSelect = document.getElementById('weekly-rentang');
+    const mKe = document.getElementById('weekly-minggu-ke');
+    if (!rSelect) return;
+
+    const currentWr = getWeekRange(anchorDate);
+    const options = buildWeeklyRentangOptionsList(anchorDate);
+
+    let html = options.map(wr => {
+        const isCurrent = wr.weekKey === currentWr.weekKey;
+        const suffix = isCurrent ? ' (Minggu Ini)' : '';
+        return `<option value="${wr.rentang}" data-minggu-ke="${wr.mingguKe}">${wr.rentang}${suffix}</option>`;
+    }).join('');
+
+    // Jika data lama memiliki rentang di luar daftar, tetap tampilkan agar tidak hilang
+    if (preferredRentang && !options.some(o => o.rentang === preferredRentang)) {
+        const fallbackMinggu = preferredMingguKe || normalizeWeeklyMingguKe(preferredRentang, '');
+        html = `<option value="${preferredRentang}" data-minggu-ke="${fallbackMinggu}">${preferredRentang}</option>` + html;
+    }
+
+    rSelect.innerHTML = html;
+
+    const targetValue = preferredRentang || currentWr.rentang;
+    rSelect.value = targetValue;
+    if (rSelect.selectedIndex === -1 && rSelect.options.length > 0) {
+        rSelect.value = currentWr.rentang;
+    }
+
+    if (mKe) {
+        const selOpt = rSelect.options[rSelect.selectedIndex];
+        mKe.value = selOpt ? (selOpt.getAttribute('data-minggu-ke') || currentWr.mingguKe) : currentWr.mingguKe;
+    }
+}
+
+function onWeeklyRentangSelect() {
+    const rSelect = document.getElementById('weekly-rentang');
+    const mKe = document.getElementById('weekly-minggu-ke');
+    if (!rSelect || !mKe) return;
+    const selOpt = rSelect.options[rSelect.selectedIndex];
+    if (selOpt) {
+        const autoMinggu = selOpt.getAttribute('data-minggu-ke') || normalizeWeeklyMingguKe(selOpt.value, '');
+        mKe.value = autoMinggu;
+    }
     saveDraft();
 }
 
@@ -204,21 +349,20 @@ function checkWeeklyConfigVisibility() {
     const cfg = getActiveKpiConfig();
     const weeklyBox = document.getElementById('weekly-config-card');
     if (weeklyBox) {
-        if (cfg.frequency === 'Mingguan') {
+        if (hasWeeklyLabel(selectedKpiLabels)) {
             weeklyBox.style.display = 'block';
             
-            // Set default minggu & rentang secara dinamis dari kalender
-            const mKe = document.getElementById('weekly-minggu-ke');
             const rRentang = document.getElementById('weekly-rentang');
             const cEval = document.getElementById('weekly-catatan-evaluasi');
 
-            const wr = getWeekRange(new Date());
-            
-            if (mKe && !mKe.value) {
-                mKe.value = wr.mingguKe;
-            }
-            if (rRentang && !rRentang.value) {
-                rRentang.value = wr.rentang;
+            if (rRentang) {
+                const prevVal = rRentang.value || '';
+                const mKeVal = document.getElementById('weekly-minggu-ke')?.value || '';
+                if (rRentang.options.length === 0) {
+                    populateWeeklyRentangOptions(new Date(), prevVal, mKeVal);
+                } else if (prevVal) {
+                    onWeeklyRentangSelect();
+                }
             }
             if (cEval && !cEval.value) {
                 cEval.value = cfg.key === 'cctv_mingguan' 
@@ -241,11 +385,23 @@ function updateKpiMetaDisplay() {
     const periodRefDate = cfg.frequency === 'Mingguan' ? getWeekRange(now).saturday : now;
     const monthShort = periodRefDate.toLocaleDateString('id-ID', { month: 'short', year: 'numeric' });
     
+    const labelBadgesHtml = selectedKpiLabels.length > 0
+        ? selectedKpiLabels.map(key => {
+            const c = KPI_CATEGORIES[key];
+            if (!c) return '';
+            const shortLbl = key === 'it_harian' ? 'Harian'
+                : key === 'insidentil_perusahaan' ? 'Insidentil'
+                : key === 'cctv_mingguan' ? 'Mingguan CCTV'
+                : 'Mingguan Jaringan';
+            return `<span class="kpi-badge" style="background:${c.badgeColor}; margin-right:4px; margin-bottom:2px; display:inline-block;">${shortLbl}</span>`;
+        }).join('')
+        : '<span class="kpi-badge" style="background:#64748b;">Belum Dilabeli</span>';
+
     if (metaContainer) {
         metaContainer.innerHTML = `
             <div class="kpi-meta-item">
-                <span class="kpi-meta-label">Sifat Penugasan</span>
-                <span class="kpi-badge" style="background:${cfg.badgeColor};">🔁 ${cfg.frequency}</span>
+                <span class="kpi-meta-label">Label Aktif</span>
+                <div>${labelBadgesHtml}</div>
             </div>
             <div class="kpi-meta-item">
                 <span class="kpi-meta-label">Beban Kerja</span>
@@ -926,6 +1082,7 @@ async function saveDraft() {
     });
     await localforage.setItem('lapdok_draft', items);
     await localforage.setItem('lapdok_draft_kpi_cat', currentKpiCategory);
+    await localforage.setItem('lapdok_draft_kpi_labels', selectedKpiLabels);
     
     // Simpan Pengaturan Mingguan
     const weeklyMeta = {
@@ -944,24 +1101,24 @@ async function loadDraft() {
         let historyRaw = await localforage.getItem('lapdok_history') || [];
         let history = Array.isArray(historyRaw) ? historyRaw : (typeof historyRaw === 'string' ? JSON.parse(historyRaw || '[]') : []);
         editItem = history.find(h => h.id === parseFloat(editContextId));
-        if (editItem && editItem.kpiCategory) {
-            currentKpiCategory = editItem.kpiCategory;
-            const sel = document.getElementById('kpi-category-select');
-            if (sel) sel.value = currentKpiCategory;
+        if (editItem) {
+            const restoredLabels = Array.isArray(editItem.labels) && editItem.labels.length > 0
+                ? editItem.labels
+                : (editItem.kpiCategory && ALLOWED_KPI_LABELS.includes(editItem.kpiCategory) ? [editItem.kpiCategory] : []);
+            setSelectedKpiLabels(restoredLabels);
         }
     } else {
         const urlParams = new URLSearchParams(window.location.search);
         const kpiUrlParam = urlParams.get('kpi');
-        if (kpiUrlParam && KPI_CATEGORIES[kpiUrlParam]) {
-            currentKpiCategory = kpiUrlParam;
-            const sel = document.getElementById('kpi-category-select');
-            if (sel) sel.value = currentKpiCategory;
+        if (kpiUrlParam && ALLOWED_KPI_LABELS.includes(kpiUrlParam)) {
+            setSelectedKpiLabels([kpiUrlParam]);
         } else {
-            const savedCat = await localforage.getItem('lapdok_draft_kpi_cat');
-            if (savedCat && KPI_CATEGORIES[savedCat]) {
-                currentKpiCategory = savedCat;
-                const sel = document.getElementById('kpi-category-select');
-                if (sel) sel.value = currentKpiCategory;
+            const savedLabels = await localforage.getItem('lapdok_draft_kpi_labels');
+            if (Array.isArray(savedLabels)) {
+                setSelectedKpiLabels(savedLabels);
+            } else {
+                const savedCat = await localforage.getItem('lapdok_draft_kpi_cat');
+                setSelectedKpiLabels(savedCat && ALLOWED_KPI_LABELS.includes(savedCat) ? [savedCat] : []);
             }
         }
     }
@@ -969,18 +1126,21 @@ async function loadDraft() {
     updateKpiMetaDisplay();
     checkWeeklyConfigVisibility();
 
-    // Pulihkan Pengaturan Mingguan
+    // Pulihkan Pengaturan Mingguan (otomatis isi dropdown rentang & minggu ke-)
     const savedWeekly = editItem?.weeklyMeta || await localforage.getItem('lapdok_draft_weekly_meta');
+    const anchorForWeek = editItem?.date ? new Date(editItem.date + (String(editItem.date).length === 10 ? 'T00:00:00' : '')) : new Date();
+    const safeAnchor = isNaN(anchorForWeek.getTime()) ? new Date() : anchorForWeek;
     if (savedWeekly) {
-        if (document.getElementById('weekly-rentang') && savedWeekly.rentang) {
-            document.getElementById('weekly-rentang').value = savedWeekly.rentang;
-        }
-        if (document.getElementById('weekly-minggu-ke') && savedWeekly.mingguKe) {
-            document.getElementById('weekly-minggu-ke').value = normalizeWeeklyMingguKe(savedWeekly.rentang, savedWeekly.mingguKe);
-        }
+        populateWeeklyRentangOptions(
+            safeAnchor,
+            savedWeekly.rentang || '',
+            savedWeekly.mingguKe ? normalizeWeeklyMingguKe(savedWeekly.rentang, savedWeekly.mingguKe) : ''
+        );
         if (document.getElementById('weekly-catatan-evaluasi') && savedWeekly.catatanEvaluasi) {
             document.getElementById('weekly-catatan-evaluasi').value = savedWeekly.catatanEvaluasi;
         }
+    } else {
+        populateWeeklyRentangOptions(safeAnchor, '', '');
     }
 
     const saved = await localforage.getItem('lapdok_draft');
@@ -1026,6 +1186,16 @@ async function loadDraft() {
 }
 
 async function saveToHistory() {
+    selectedKpiLabels = getSelectedKpiLabels();
+    if (selectedKpiLabels.length === 0) {
+        const errEl = document.getElementById('kpi-label-error');
+        if (errEl) errEl.style.display = 'block';
+        alert("Pilih minimal satu label laporan (Harian, Insidentil, Mingguan CCTV, atau Mingguan Perawatan Jaringan) sebelum menyimpan.");
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+    }
+    currentKpiCategory = selectedKpiLabels[0];
+
     await saveDraft();
     const draft = await localforage.getItem('lapdok_draft') || [];
     if (!draft.length || draft.some(i => !i.workDate)) return alert("Mohon isi minimal satu item pekerjaan dengan tanggal valid!");
@@ -1058,7 +1228,8 @@ async function saveToHistory() {
     const newEntry = { 
         id: Date.now(),
         type: 'kpi',
-        kpiCategory: currentKpiCategory,
+        labels: [...selectedKpiLabels],
+        kpiCategory: selectedKpiLabels[0],
         kpiTitle: cfg.title,
         kpiShortTitle: cfg.shortTitle,
         kpiFrequency: cfg.frequency,
@@ -1078,37 +1249,57 @@ async function saveToHistory() {
     history.push(newEntry);
     await localforage.setItem('lapdok_history', history);
 
-    if (cfg.frequency === 'Mingguan') {
-        const wr = getWeekRange(dateObj);
+    // Sinkronkan status mingguan otomatis untuk setiap label mingguan yang dipilih
+    const weeklyLabelsChosen = selectedKpiLabels.filter(l => WEEKLY_KPI_LABELS.includes(l));
+    if (weeklyLabelsChosen.length > 0) {
+        const wr = getWeekRange(isNaN(dateObj.getTime()) ? new Date() : dateObj);
         let uploaded = await localforage.getItem('lapdok_uploaded_kpi') || {};
-        const isCctv = currentKpiCategory === 'cctv_mingguan';
-        const isCompleted = isCctv ? (draft.length >= 3) : true;
+        let cctvAlertMsg = null;
 
-        uploaded[`${currentKpiCategory}_${wr.weekKey}`] = {
-            category: currentKpiCategory,
-            weekKey: wr.weekKey,
-            rentang: weeklyMeta.rentang,
-            mingguKe: weeklyMeta.mingguKe,
-            uploadedAt: Date.now(),
-            reportId: newEntry.id,
-            itemCount: draft.length,
-            isUploaded: isCompleted
-        };
+        weeklyLabelsChosen.forEach(wCat => {
+            // Hitung total item pekerjaan berlabel wCat dalam rentang minggu yang sama
+            let weeklyItemCount = 0;
+            history.forEach(h => {
+                const hLabels = Array.isArray(h.labels) && h.labels.length > 0 ? h.labels : (h.kpiCategory ? [h.kpiCategory] : []);
+                if (!hLabels.includes(wCat)) return;
+                const hDate = new Date(h.date || firstDate);
+                if (isNaN(hDate.getTime())) return;
+                const hWr = getWeekRange(hDate);
+                if (hWr.weekKey === wr.weekKey) {
+                    weeklyItemCount += Array.isArray(h.data) ? Math.max(1, h.data.length) : 1;
+                }
+            });
+
+            const isCctv = wCat === 'cctv_mingguan';
+            const isCompleted = isCctv ? (weeklyItemCount >= 3) : true;
+
+            uploaded[`${wCat}_${wr.weekKey}`] = {
+                category: wCat,
+                weekKey: wr.weekKey,
+                rentang: wr.rentang,
+                mingguKe: wr.mingguKe,
+                uploadedAt: Date.now(),
+                reportId: newEntry.id,
+                itemCount: weeklyItemCount,
+                isUploaded: isCompleted
+            };
+
+            if (isCctv) {
+                cctvAlertMsg = weeklyItemCount < 3
+                    ? `Laporan disimpan (${selectedKpiLabels.length} label).\nRekap Mingguan CCTV (${wr.mingguKe}): ${weeklyItemCount}/3 kegiatan (kurang ${3 - weeklyItemCount} lagi).`
+                    : `✅ Laporan disimpan (${selectedKpiLabels.length} label).\nTarget Mingguan CCTV (${wr.mingguKe}) telah terpenuhi (${weeklyItemCount} kegiatan)!`;
+            }
+        });
+
         await localforage.setItem('lapdok_uploaded_kpi', uploaded);
-
-        if (isCctv && draft.length < 3) {
-            alert(`Laporan CCTV disimpan ke Riwayat (${draft.length} kegiatan).\n\n⚠️ Catatan: Target indikator ini adalah minimal 3 kegiatan agar dinyatakan TUNTAS (saat ini kurang ${3 - draft.length} kegiatan lagi).`);
-        } else if (isCctv && draft.length >= 3) {
-            alert(`✅ Laporan CCTV Mingguan berhasil disimpan!\nTarget minimal 3 kegiatan telah terpenuhi (${draft.length} kegiatan) dan dinyatakan TUNTAS.`);
-        } else {
-            alert("Laporan KPI berhasil disimpan ke Riwayat!");
-        }
+        alert(cctvAlertMsg || "Laporan berhasil disimpan dan otomatis masuk ke semua riwayat sesuai label!");
     } else {
-        alert("Laporan KPI berhasil disimpan ke Riwayat!");
+        alert("Laporan berhasil disimpan dan otomatis masuk ke semua riwayat sesuai label!");
     }
 
     await localforage.removeItem('lapdok_draft');
     await localforage.removeItem('lapdok_draft_kpi_cat');
+    await localforage.removeItem('lapdok_draft_kpi_labels');
     await localforage.removeItem('lapdok_draft_weekly_meta');
     await localforage.removeItem('lapdok_edit_context');
     Jarvis.pandu('selesai');

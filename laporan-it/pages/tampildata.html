@@ -16,7 +16,7 @@
     <script src="../js/jarvis.js"></script>
     <script src="../js/nav.js"></script>
     <script src="../js/pwa.js"></script>
-    <script defer src="../js/pdf-engine.js"></script>
+    <script defer src="../js/pdf-engine.js?v=2.0"></script>
     <!-- External styles linked above -->
 </head>
 <body>
@@ -90,6 +90,30 @@
             <button class="btn-action" id="weekly-btn" onclick="triggerWeeklyPDF()" style="background:#8e44ad; margin-top:2px;" disabled>📊 Jadikan 1 Laporan Mingguan (0)</button>
         </div>
     </div>
+    <!-- Filter Tab Multi-Label & Rentang Mingguan Otomatis -->
+    <div class="history-tabs-card">
+        <div class="history-tabs" id="history-filter-tabs">
+            <button type="button" class="history-tab active" data-filter="all" onclick="setHistoryTab('all')">Semua <span class="tab-count" id="tab-count-all">0</span></button>
+            <button type="button" class="history-tab" data-filter="it_harian" onclick="setHistoryTab('it_harian')">Harian <span class="tab-count" id="tab-count-it_harian">0</span></button>
+            <button type="button" class="history-tab" data-filter="insidentil_perusahaan" onclick="setHistoryTab('insidentil_perusahaan')">Insidentil <span class="tab-count" id="tab-count-insidentil_perusahaan">0</span></button>
+            <button type="button" class="history-tab" data-filter="cctv_mingguan" onclick="setHistoryTab('cctv_mingguan')">Mingguan CCTV <span class="tab-count" id="tab-count-cctv_mingguan">0</span></button>
+            <button type="button" class="history-tab" data-filter="it_kendala_mingguan" onclick="setHistoryTab('it_kendala_mingguan')">Mingguan Perawatan Jaringan <span class="tab-count" id="tab-count-it_kendala_mingguan">0</span></button>
+        </div>
+
+        <div class="history-week-bar" id="history-week-bar" style="display:none;">
+            <div class="history-week-nav">
+                <button type="button" class="week-nav-btn" onclick="shiftHistoryWeek(-7)">‹ Minggu Lalu</button>
+                <div class="week-nav-info">
+                    <div id="history-week-mingguke" style="font-weight:bold; color:#1f4e79; font-size:12px;"></div>
+                    <div id="history-week-rentang" style="font-size:11px; color:#475569;"></div>
+                </div>
+                <button type="button" class="week-nav-btn" onclick="shiftHistoryWeek(7)">Minggu Depan ›</button>
+                <button type="button" class="week-nav-btn" onclick="resetHistoryWeek()">Minggu Ini</button>
+            </div>
+            <button type="button" class="btn-action" id="btn-print-active-week" onclick="triggerActiveWeeklyTabPDF()" style="background:#8e44ad; margin-top:8px;">📊 Cetak Otomatis Laporan Mingguan Periode Ini</button>
+        </div>
+    </div>
+
     <div id="history-list"></div>
 </div>
 
